@@ -217,13 +217,14 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
       <button class="btn" id="szDn" type="button" aria-label="Smaller">−</button>
       <span class="sz" id="szTxt">×1</span>
       <button class="btn" id="szUp" type="button" aria-label="Bigger">+</button>
+      <button class="btn" id="rotItem" type="button" title="Turn this box a quarter turn">↻ Turn</button>
       <button class="btn" id="ownPage" type="button" title="Start a new page with this box">New page</button>
       <button class="btn" id="rmItem" type="button">Remove</button>
       <button class="btn" id="desel" type="button" aria-label="Done">✓</button>
     </div>
   </section>
 </main>
-<footer>Worksheet Stitcher · v02.12.26b · files stay on this computer</footer>
+<footer>Worksheet Stitcher · v02.12.26c · files stay on this computer</footer>
 </div>
 
 <div id="sendView" hidden>
@@ -233,7 +234,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
   <label class="btn primary" id="snap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>Take a photo<input type="file" id="snapIn" accept="image/*" capture="environment" hidden></label>
   <label class="btn" style="width:100%">Choose from photos<input type="file" id="pickIn" accept="image/*" multiple hidden></label>
   <div id="sent"></div>
-  <p style="font-size:13px;margin-top:22px">Photos are deleted from the relay as soon as your computer collects them (or after 15 minutes). Blank worksheets only, no pupils' work. · v02.12.26b</p>
+  <p style="font-size:13px;margin-top:22px">Photos are deleted from the relay as soon as your computer collects them (or after 15 minutes). Blank worksheets only, no pupils' work. · v02.12.26c</p>
 </div>
 
 <dialog id="phoneDlg"><div class="dlg">
@@ -252,7 +253,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
 
 <script>
 'use strict';
-const VERSION = 'v02.12.26b';
+const VERSION = 'v02.12.26c';
 const RELAY = 'https://worksheet-relay.innes-mclean.workers.dev';
 const PAGE_URL = 'https://imcl75.github.io/imcl75/worksheet-stitcher/';
 const PAPERS = { A4: [210, 297], A3: [297, 420], A5: [148, 210], Letter: [215.9, 279.4] };
@@ -555,6 +556,16 @@ function removeItem(id){ const i = S.items.findIndex(x => x.id === id); if (i < 
 $('mvUp').onclick = () => swap(-1); $('mvDn').onclick = () => swap(1);
 $('szDn').onclick = () => resize(-1); $('szUp').onclick = () => resize(1);
 $('rmItem').onclick = () => removeItem(S.sel);
+$('rotItem').onclick = async () => {
+  const it = S.items[selIdx()]; if (!it) return;
+  const img = new Image(); img.src = it.url; await img.decode();
+  const c = document.createElement('canvas'); c.width = img.naturalHeight; c.height = img.naturalWidth;
+  const ctx = c.getContext('2d'); ctx.translate(c.width, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(img, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  URL.revokeObjectURL(it.url); it.url = URL.createObjectURL(blob);
+  [it.w0, it.h0] = [it.h0, it.w0]; it.turn = ((it.turn || 0) + 90) % 360;
+  layout();
+};
 $('ownPage').onclick = () => { const it = S.items[selIdx()]; if (it) { it.brk = !it.brk; layout(); } };
 $('desel').onclick = () => { S.sel = null; renderPages(); };
 $('clearAll').onclick = () => { if (!confirm('Remove all the boxes from the new worksheet?')) return; S.items.forEach(x => URL.revokeObjectURL(x.url)); S.items = []; S.sel = null; S.pageCount = 0; drawBoxes(); layout(); };
