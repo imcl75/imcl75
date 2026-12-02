@@ -80,17 +80,17 @@ main{max-width:1500px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-ri
 #applyAll{font-size:11px;padding:2px 6px;min-height:0;border-radius:6px}
 
 #pages{background:var(--well);border-radius:12px;padding:12px;min-height:420px;display:flex;flex-direction:column;align-items:center;gap:14px}
-.page{position:relative;width:100%;max-width:560px;aspect-ratio:210/297;background:#fff;color:#111;box-shadow:0 2px 12px rgba(0,0,0,.15);container-type:inline-size;overflow:hidden}
+.page{position:relative;width:100%;max-width:560px;background:#fff;color:#111;box-shadow:0 2px 12px rgba(0,0,0,.15);container-type:inline-size;overflow:hidden}
 .page .item{position:absolute;cursor:pointer;outline:1px dashed rgba(23,152,211,.0)}
 .page .item:hover{outline:1px dashed rgba(23,152,211,.8)}
 .page .item.sel{outline:3px solid var(--blue);outline-offset:1px}
 .page .item img{width:100%;height:100%;display:block;object-fit:fill;-webkit-user-drag:none;user-select:none}
 .page .item .badge{position:absolute;right:2px;top:2px;background:var(--blue);color:#fff;font:800 11px/16px var(--font);padding:0 5px;border-radius:4px;opacity:.9}
-.page .head{position:absolute;left:4.76%;right:4.76%;top:2.6%;display:flex;gap:4%;align-items:flex-end;font:700 2.1cqw/1.2 var(--font);color:#111}
-.page .head .t{font-weight:900;font-size:2.6cqw;flex:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page .head{position:absolute;display:flex;gap:4%;align-items:flex-end;font:700 calc(2.1cqw * var(--k,1))/1.2 var(--font);color:#111}
+.page .head .t{font-weight:900;font-size:calc(2.6cqw * var(--k,1));flex:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .page .head .f{flex:1;display:flex;gap:.6em;white-space:nowrap}
 .page .head .f i{flex:1;border-bottom:.15cqw solid #333;font-style:normal}
-.page .pno{position:absolute;bottom:1.2%;right:4.76%;font:700 1.5cqw var(--font);color:#777}
+.page .pno{position:absolute;font:700 calc(1.5cqw * var(--k,1)) var(--font);color:#777}
 .pagelabel{font-size:12px;color:var(--muted);font-weight:800;margin-bottom:-8px;align-self:center}
 .outEmpty{min-height:380px;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
 
@@ -138,11 +138,10 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
 
 #printArea{display:none}
 @media print{
-  @page{size:A4;margin:0}
   html,body{background:#fff!important}
   body>*:not(#printArea){display:none!important}
   #printArea{display:block}
-  #printArea .page{width:210mm;height:297mm;max-width:none;box-shadow:none;break-after:page;page-break-after:always}
+  #printArea .page{max-width:none;box-shadow:none;break-after:page;page-break-after:always}
   #printArea .page:last-child{break-after:auto;page-break-after:auto}
   #printArea .item{outline:none!important}
   #printArea .badge{display:none}
@@ -198,6 +197,10 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
       <label class="chk"><input type="checkbox" id="nameChk" checked>Name and date</label>
     </div>
     <div class="bar">
+      <select class="btn" id="paperSel" aria-label="Paper size">
+        <option value="A4">A4</option><option value="A3">A3</option><option value="A5">A5</option><option value="Letter">US Letter</option>
+      </select>
+      <button class="btn" id="orientBtn" type="button" title="Switch between upright and sideways paper">▯ Portrait</button>
       <select class="btn" id="layoutSel" aria-label="Layout">
         <option value="fill">Layout: grow to fill the page</option>
         <option value="keep">Layout: keep sizes</option>
@@ -206,7 +209,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
       <span class="grow"></span>
       <button class="btn" id="clearAll" type="button" disabled>Clear all</button>
     </div>
-    <div id="pages"><div class="outEmpty">The bits you pick will appear here,<br>arranged to fit A4.</div></div>
+    <div id="pages"><div class="outEmpty">The bits you pick will appear here,<br>arranged to fit the paper.</div></div>
     <div id="itembar" hidden>
       <b id="selName">Box</b>
       <button class="btn" id="mvUp" type="button" title="Move earlier">↑ Earlier</button>
@@ -220,7 +223,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
     </div>
   </section>
 </main>
-<footer>Worksheet Stitcher · v02.12.26a · files stay on this computer</footer>
+<footer>Worksheet Stitcher · v02.12.26b · files stay on this computer</footer>
 </div>
 
 <div id="sendView" hidden>
@@ -230,7 +233,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
   <label class="btn primary" id="snap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>Take a photo<input type="file" id="snapIn" accept="image/*" capture="environment" hidden></label>
   <label class="btn" style="width:100%">Choose from photos<input type="file" id="pickIn" accept="image/*" multiple hidden></label>
   <div id="sent"></div>
-  <p style="font-size:13px;margin-top:22px">Photos are deleted from the relay as soon as your computer collects them (or after 15 minutes). Blank worksheets only, no pupils' work. · v02.12.26a</p>
+  <p style="font-size:13px;margin-top:22px">Photos are deleted from the relay as soon as your computer collects them (or after 15 minutes). Blank worksheets only, no pupils' work. · v02.12.26b</p>
 </div>
 
 <dialog id="phoneDlg"><div class="dlg">
@@ -244,14 +247,16 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
 
 <input type="file" id="fileIn" accept=".pdf,application/pdf,image/*" multiple hidden>
 <div id="printArea"></div>
+<style id="pageStyle"></style>
 <div id="toast" hidden></div>
 
 <script>
 'use strict';
-const VERSION = 'v02.12.26a';
+const VERSION = 'v02.12.26b';
 const RELAY = 'https://worksheet-relay.innes-mclean.workers.dev';
 const PAGE_URL = 'https://imcl75.github.io/imcl75/worksheet-stitcher/';
-const PW = 210, PH = 297, M = 10, GAP = 4, HEAD = 14;   // mm
+const PAPERS = { A4: [210, 297], A3: [297, 420], A5: [148, 210], Letter: [215.9, 279.4] };
+let PW = 210, PH = 297; const M = 10, GAP = 4, HEAD = 14;   // mm
 const SCALES = [1, 1.5, 2, 3];
 const SIZE_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4];
 const $ = id => document.getElementById(id);
@@ -492,7 +497,7 @@ function layout(){
   if (cur.length) pages.push(cur);
   const placed = pages.map(list => {
     let f = 1;
-    if (mode !== 'keep') { let lo = 1, hi = 4; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (pack(list, m, box, stack)) lo = m; else hi = m; } f = lo; }
+    if (mode !== 'keep') { for (let m = 4; m > 1; m -= 0.02) if (pack(list, m, box, stack)) { f = m; break; } }  // scan: row-wrapping makes fit non-monotonic
     const q = pack(list, f, box, stack);
     // centre the block vertically a little when there is spare room
     const used = Math.max(...q.map(z => z.y + z.h)); const dy = Math.min(10, (box.h - used) / 2);
@@ -506,21 +511,21 @@ function layout(){
 }
 function pageHTML(q, i, n){
   const title = $('titleIn').value.trim(), name = $('nameChk').checked;
-  let h = '<div class="page">';
+  let h = `<div class="page" style="aspect-ratio:${PW}/${PH};--k:${(210 / PW).toFixed(4)}">`;
   if (title || name) {
-    h += '<div class="head">' + (title ? `<div class="t">${esc(title)}</div>` : '<div style="flex:1.4"></div>') +
+    h += `<div class="head" style="left:${M / PW * 100}%;right:${M / PW * 100}%;top:${M * 0.77 / PH * 100}%">` + (title ? `<div class="t">${esc(title)}</div>` : '<div style="flex:1.4"></div>') +
       (name ? '<div class="f">Name: <i></i></div><div class="f" style="flex:.6">Date: <i></i></div>' : '') + '</div>';
   }
   for (const z of q) {
     h += `<div class="item${z.it.id === S.sel ? ' sel' : ''}" data-id="${z.it.id}" style="left:${z.x / PW * 100}%;top:${z.y / PH * 100}%;width:${z.w / PW * 100}%;height:${z.h / PH * 100}%"><img src="${z.it.url}" alt="">${z.it.min !== 1 ? `<span class="badge">×${z.it.min}</span>` : ''}</div>`;
   }
-  if (n > 1) h += `<div class="pno">${i + 1} of ${n}</div>`;
+  if (n > 1) h += `<div class="pno" style="right:${M / PW * 100}%;bottom:${3.5 / PH * 100}%">${i + 1} of ${n}</div>`;
   return h + '</div>';
 }
 function esc(s){ return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function renderPages(){
   const P = $('pages'), n = S.placed.length;
-  if (!n) { P.innerHTML = '<div class="outEmpty">The bits you pick will appear here,<br>arranged to fit A4.</div>'; }
+  if (!n) { P.innerHTML = '<div class="outEmpty">The bits you pick will appear here,<br>arranged to fit the paper.</div>'; }
   else P.innerHTML = S.placed.map((q, i) => (n > 1 ? `<div class="pagelabel">Page ${i + 1}</div>` : '') + pageHTML(q, i, n)).join('');
   $('printBtn').disabled = !n; $('clearAll').disabled = !n;
   renderItemBar();
@@ -553,6 +558,17 @@ $('rmItem').onclick = () => removeItem(S.sel);
 $('ownPage').onclick = () => { const it = S.items[selIdx()]; if (it) { it.brk = !it.brk; layout(); } };
 $('desel').onclick = () => { S.sel = null; renderPages(); };
 $('clearAll').onclick = () => { if (!confirm('Remove all the boxes from the new worksheet?')) return; S.items.forEach(x => URL.revokeObjectURL(x.url)); S.items = []; S.sel = null; S.pageCount = 0; drawBoxes(); layout(); };
+function setPaper(){
+  const [w, h] = PAPERS[$('paperSel').value] || PAPERS.A4, land = $('orientBtn').dataset.land === '1';
+  PW = land ? h : w; PH = land ? w : h;
+  $('orientBtn').textContent = land ? '▭ Landscape' : '▯ Portrait';
+  $('pageStyle').textContent = `@media print{@page{size:${PW}mm ${PH}mm;margin:0}#printArea .page{width:${PW}mm;height:${PH}mm}}`;
+  try { localStorage.setItem('wsPaper', $('paperSel').value + (land ? '|L' : '|P')); } catch (e) {}
+  S.pageCount = 0; layout();
+}
+$('paperSel').onchange = setPaper;
+$('orientBtn').onclick = () => { $('orientBtn').dataset.land = $('orientBtn').dataset.land === '1' ? '0' : '1'; setPaper(); };
+try { const v = (localStorage.getItem('wsPaper') || '').split('|'); if (PAPERS[v[0]]) $('paperSel').value = v[0]; if (v[1] === 'L') $('orientBtn').dataset.land = '1'; } catch (e) {}
 $('layoutSel').onchange = layout; $('nameChk').onchange = layout; $('titleIn').oninput = layout;
 
 /* ---------------- size button ---------------- */
@@ -643,7 +659,7 @@ $('newLink').onclick = () => { newCode(); showQR(); startPolling(); };
 $('closeDlg').onclick = () => $('phoneDlg').close();
 $('phoneDlg').addEventListener('click', e => { if (e.target === $('phoneDlg')) $('phoneDlg').close(); });
 
-layout();
+setPaper();
 </script>
 </body>
 </html>
