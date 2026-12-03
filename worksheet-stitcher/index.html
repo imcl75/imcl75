@@ -84,6 +84,9 @@ main{max-width:1500px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-ri
 .page .item{position:absolute;cursor:pointer;outline:1px dashed rgba(23,152,211,.0)}
 .page .item:hover{outline:1px dashed rgba(23,152,211,.8)}
 .page .item.sel{outline:3px solid var(--blue);outline-offset:1px}
+.page .item{touch-action:none}
+.page .item.dragging{opacity:.85;z-index:5;outline:2px dashed var(--blue)}
+.page .item .rz{position:absolute;right:-8px;bottom:-8px;width:18px;height:18px;background:var(--blue);border:2px solid #fff;border-radius:50%;cursor:nwse-resize;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .page .item img{width:100%;height:100%;display:block;object-fit:fill;-webkit-user-drag:none;user-select:none}
 .page .item .badge{position:absolute;right:2px;top:2px;background:var(--blue);color:#fff;font:800 11px/16px var(--font);padding:0 5px;border-radius:4px;opacity:.9}
 .page .head{position:absolute;display:flex;gap:4%;align-items:flex-end;font:700 calc(2.1cqw * var(--k,1))/1.2 var(--font);color:#111}
@@ -210,6 +213,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
       <button class="btn" id="clearAll" type="button" disabled>Clear all</button>
     </div>
     <div id="pages"><div class="outEmpty">The bits you pick will appear here,<br>arranged to fit the paper.</div></div>
+    <p class="hint" id="outHint" hidden>Drag a box to move it, even onto another page. Drag the blue dot to resize it.</p>
     <div id="itembar" hidden>
       <b id="selName">Box</b>
       <button class="btn" id="mvUp" type="button" title="Move earlier">↑ Earlier</button>
@@ -224,7 +228,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
     </div>
   </section>
 </main>
-<footer>Worksheet Stitcher · v02.12.26c · files stay on this computer</footer>
+<footer>Worksheet Stitcher · v03.12.26a · files stay on this computer</footer>
 </div>
 
 <div id="sendView" hidden>
@@ -234,7 +238,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
   <label class="btn primary" id="snap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>Take a photo<input type="file" id="snapIn" accept="image/*" capture="environment" hidden></label>
   <label class="btn" style="width:100%">Choose from photos<input type="file" id="pickIn" accept="image/*" multiple hidden></label>
   <div id="sent"></div>
-  <p style="font-size:13px;margin-top:22px">Photos are deleted from the relay as soon as your computer collects them (or after 15 minutes). Blank worksheets only, no pupils' work. · v02.12.26c</p>
+  <p style="font-size:13px;margin-top:22px">Photos are deleted from the relay as soon as your computer collects them (or after 15 minutes). Blank worksheets only, no pupils' work. · v03.12.26a</p>
 </div>
 
 <dialog id="phoneDlg"><div class="dlg">
@@ -253,7 +257,7 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 0 20px}
 
 <script>
 'use strict';
-const VERSION = 'v02.12.26c';
+const VERSION = 'v03.12.26a';
 const RELAY = 'https://worksheet-relay.innes-mclean.workers.dev';
 const PAGE_URL = 'https://imcl75.github.io/imcl75/worksheet-stitcher/';
 const PAPERS = { A4: [210, 297], A3: [297, 420], A5: [148, 210], Letter: [215.9, 279.4] };
@@ -488,6 +492,7 @@ function pack(list, f, box, stack){
   return y + rowH <= box.h + 0.01 ? out : null;
 }
 function layout(){
+  if (S.hand) return handLayout();
   const box = contentBox(), mode = $('layoutSel').value, stack = mode === 'stack';
   const pages = []; let cur = [];
   for (const it of S.items) {
@@ -518,7 +523,7 @@ function pageHTML(q, i, n){
       (name ? '<div class="f">Name: <i></i></div><div class="f" style="flex:.6">Date: <i></i></div>' : '') + '</div>';
   }
   for (const z of q) {
-    h += `<div class="item${z.it.id === S.sel ? ' sel' : ''}" data-id="${z.it.id}" style="left:${z.x / PW * 100}%;top:${z.y / PH * 100}%;width:${z.w / PW * 100}%;height:${z.h / PH * 100}%"><img src="${z.it.url}" alt="">${z.it.min !== 1 ? `<span class="badge">×${z.it.min}</span>` : ''}</div>`;
+    h += `<div class="item${z.it.id === S.sel ? ' sel' : ''}" data-id="${z.it.id}" style="left:${z.x / PW * 100}%;top:${z.y / PH * 100}%;width:${z.w / PW * 100}%;height:${z.h / PH * 100}%"><img src="${z.it.url}" alt="">${z.it.min !== 1 && !S.hand ? `<span class="badge">×${z.it.min}</span>` : ''}${z.it.id === S.sel ? '<span class="rz" title="Drag to resize"></span>' : ''}</div>`;
   }
   if (n > 1) h += `<div class="pno" style="right:${M / PW * 100}%;bottom:${3.5 / PH * 100}%">${i + 1} of ${n}</div>`;
   return h + '</div>';
@@ -528,10 +533,11 @@ function renderPages(){
   const P = $('pages'), n = S.placed.length;
   if (!n) { P.innerHTML = '<div class="outEmpty">The bits you pick will appear here,<br>arranged to fit the paper.</div>'; }
   else P.innerHTML = S.placed.map((q, i) => (n > 1 ? `<div class="pagelabel">Page ${i + 1}</div>` : '') + pageHTML(q, i, n)).join('');
-  $('printBtn').disabled = !n; $('clearAll').disabled = !n;
+  $('printBtn').disabled = !n; $('clearAll').disabled = !n; $('outHint').hidden = !n;
   renderItemBar();
 }
 $('pages').addEventListener('click', e => {
+  if (S.justDragged) return;
   const it = e.target.closest('.item'); S.sel = it ? (S.sel === it.dataset.id ? null : it.dataset.id) : null; renderPages();
 });
 function renderItemBar(){
@@ -539,15 +545,17 @@ function renderItemBar(){
   $('itembar').hidden = i < 0; if (i < 0) return;
   const it = S.items[i];
   $('selName').textContent = `Box ${i + 1}`;
-  $('szTxt').textContent = '×' + it.min;
+  $('szTxt').textContent = S.hand ? 'size' : '×' + it.min;
+  $('mvUp').hidden = $('mvDn').hidden = $('ownPage').hidden = !!S.hand;
   $('mvUp').disabled = i === 0; $('mvDn').disabled = i === S.items.length - 1;
-  $('szDn').disabled = it.min <= SIZE_STEPS[0]; $('szUp').disabled = it.min >= SIZE_STEPS.at(-1);
+  $('szDn').disabled = !S.hand && it.min <= SIZE_STEPS[0]; $('szUp').disabled = !S.hand && it.min >= SIZE_STEPS.at(-1);
   $('ownPage').classList.toggle('on', !!it.brk);
 }
 function selIdx(){ return S.items.findIndex(x => x.id === S.sel); }
 function swap(d){ const i = selIdx(), j = i + d; if (i < 0 || j < 0 || j >= S.items.length) return; [S.items[i], S.items[j]] = [S.items[j], S.items[i]]; drawBoxes(); layout(); }
 function resize(d){
   const it = S.items[selIdx()]; if (!it) return;
+  if (S.hand && it.pin) { const f = d > 0 ? 1.2 : 1 / 1.2; it.pin.w *= f; it.pin.h *= f; fitPin(it.pin); layout(); return; }
   let k = SIZE_STEPS.findIndex(s => s >= it.min - 1e-9); if (k < 0) k = SIZE_STEPS.length - 1;
   if (SIZE_STEPS[k] !== it.min && d < 0) k++;
   it.min = SIZE_STEPS[Math.min(SIZE_STEPS.length - 1, Math.max(0, k + d))]; drawBoxes(); layout();
@@ -564,23 +572,108 @@ $('rotItem').onclick = async () => {
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   URL.revokeObjectURL(it.url); it.url = URL.createObjectURL(blob);
   [it.w0, it.h0] = [it.h0, it.w0]; it.turn = ((it.turn || 0) + 90) % 360;
+  if (it.pin) { [it.pin.w, it.pin.h] = [it.pin.h, it.pin.w]; fitPin(it.pin); }
   layout();
 };
 $('ownPage').onclick = () => { const it = S.items[selIdx()]; if (it) { it.brk = !it.brk; layout(); } };
 $('desel').onclick = () => { S.sel = null; renderPages(); };
-$('clearAll').onclick = () => { if (!confirm('Remove all the boxes from the new worksheet?')) return; S.items.forEach(x => URL.revokeObjectURL(x.url)); S.items = []; S.sel = null; S.pageCount = 0; drawBoxes(); layout(); };
+$('clearAll').onclick = () => { if (!confirm('Remove all the boxes from the new worksheet?')) return; S.items.forEach(x => URL.revokeObjectURL(x.url)); S.items = []; S.sel = null; S.pageCount = 0; unfreeze(); drawBoxes(); layout(); };
+/* ---------------- moving boxes by hand ---------------- */
+function fitPin(p){
+  p.w = Math.max(8, p.w); p.h = Math.max(5, p.h);
+  const k = Math.min(1, (PW - 2) / p.w, (PH - 2) / p.h); p.w *= k; p.h *= k;
+  p.x = Math.min(Math.max(0, p.x), PW - p.w); p.y = Math.min(Math.max(0, p.y), PH - p.h);
+}
+function freeze(){
+  if (S.hand) return;
+  S.placed.forEach((q, i) => q.forEach(z => z.it.pin = { pg: i, x: z.x, y: z.y, w: z.w, h: z.h }));
+  S.hand = true;
+  const sel = $('layoutSel'); if (!sel.querySelector('option[value="hand"]')) sel.add(new Option('Layout: moved by hand', 'hand'));
+  sel.value = 'hand';
+}
+function unfreeze(){
+  S.hand = false; S.items.forEach(x => delete x.pin);
+  const o = $('layoutSel').querySelector('option[value="hand"]'); if (o) o.remove();
+  if (!$('layoutSel').value) $('layoutSel').value = 'fill';
+}
+function handLayout(){
+  const box = contentBox();
+  for (const it of S.items) if (!it.pin) {   // new boxes go under the last one, or onto a new page
+    const s = sizeOf(it, 1, box), pinned = S.items.filter(x => x.pin);
+    let pg = Math.max(0, ...pinned.map(x => x.pin.pg));
+    const bottom = Math.max(box.y - GAP, ...pinned.filter(x => x.pin.pg === pg).map(x => x.pin.y + x.pin.h));
+    let y = bottom + GAP;
+    if (y + s.h > box.y + box.h + 0.01 && bottom > box.y) { pg++; y = box.y; toast(`No room left, so I started page ${pg + 1}.`); }
+    it.pin = { pg, x: box.x + (box.w - s.w) / 2, y, w: s.w, h: s.h };
+  }
+  const used = [...new Set(S.items.map(x => x.pin.pg))].sort((a, b) => a - b);
+  S.items.forEach(x => x.pin.pg = used.indexOf(x.pin.pg));
+  S.placed = used.map((_, i) => S.items.filter(x => x.pin.pg === i).map(it => ({ it, x: it.pin.x, y: it.pin.y, w: it.pin.w, h: it.pin.h })));
+  S.pageCount = S.placed.length;
+  renderPages(); showScale();
+}
+(() => {
+  const P = $('pages'); let d = null;
+  const mm = (el, prop, total) => parseFloat(el.style[prop]) / 100 * total;
+  P.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.item'); if (!el || e.button > 0) return;
+    const r = el.closest('.page').getBoundingClientRect(), er = el.getBoundingClientRect(), k = PW / r.width;
+    d = { el, id: el.dataset.id, rz: !!e.target.closest('.rz'), sx: e.clientX, sy: e.clientY, k, pid: e.pointerId, moved: false,
+      l: mm(el, 'left', PW), t: mm(el, 'top', PH), w: mm(el, 'width', PW), h: mm(el, 'height', PH), ox: (e.clientX - er.left) * k, oy: (e.clientY - er.top) * k, s0: window.scrollY, cx: e.clientX, cy: e.clientY, timer: null };
+    el.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  P.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.pid) return;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) return;
+    d.moved = true; d.el.classList.add('dragging'); d.cx = e.clientX; d.cy = e.clientY;
+    if (!d.timer && !d.rz) d.timer = setInterval(autoScroll, 16);
+    show();
+  });
+  const delta = () => [(d.cx - d.sx) * d.k, (d.cy + window.scrollY - d.sy - d.s0) * d.k];
+  function show(){
+    const [dx, dy] = delta();
+    if (d.rz) { const w = Math.max(8, d.w + dx); d.el.style.width = w / PW * 100 + '%'; d.el.style.height = w * d.h / d.w / PH * 100 + '%'; }
+    else { d.el.style.left = (d.l + dx) / PW * 100 + '%'; d.el.style.top = (d.t + dy) / PH * 100 + '%'; }
+  }
+  function autoScroll(){
+    if (!d) return; const edge = 70, H = window.innerHeight;
+    const v = d.cy < edge ? -Math.ceil((edge - d.cy) / 4) : d.cy > H - edge ? Math.ceil((d.cy - H + edge) / 4) : 0;
+    if (v) { window.scrollBy(0, v); show(); }
+  }
+  const end = e => {
+    if (!d || e.pointerId !== d.pid) return; const g = d; clearInterval(g.timer); g.cx = e.clientX; g.cy = e.clientY;
+    const [dx, dy] = delta(); d = null;
+    if (!g.moved || e.type === 'pointercancel') { if (g.moved) layout(); return; }
+    S.justDragged = true; setTimeout(() => S.justDragged = false, 0);
+    freeze();
+    const it = S.items.find(x => x.id === g.id); if (!it) return;
+    if (g.rz) { it.pin.w = Math.max(8, g.w + dx); it.pin.h = it.pin.w * g.h / g.w; }
+    else {
+      g.el.style.visibility = 'hidden';
+      const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('#pages .page');
+      g.el.style.visibility = '';
+      const pages = [...P.querySelectorAll('.page')], to = under ? pages.indexOf(under) : -1;
+      if (to >= 0 && to !== it.pin.pg) { const r = under.getBoundingClientRect(), k = PW / r.width; it.pin.pg = to; it.pin.x = (e.clientX - r.left) * k - g.ox; it.pin.y = (e.clientY - r.top) * k - g.oy; }
+      else { it.pin.x = g.l + dx; it.pin.y = g.t + dy; }
+    }
+    fitPin(it.pin); S.sel = g.id; layout();
+  };
+  P.addEventListener('pointerup', end); P.addEventListener('pointercancel', end);
+})();
+
 function setPaper(){
   const [w, h] = PAPERS[$('paperSel').value] || PAPERS.A4, land = $('orientBtn').dataset.land === '1';
   PW = land ? h : w; PH = land ? w : h;
   $('orientBtn').textContent = land ? '▭ Landscape' : '▯ Portrait';
   $('pageStyle').textContent = `@media print{@page{size:${PW}mm ${PH}mm;margin:0}#printArea .page{width:${PW}mm;height:${PH}mm}}`;
   try { localStorage.setItem('wsPaper', $('paperSel').value + (land ? '|L' : '|P')); } catch (e) {}
+  if (S.hand) { unfreeze(); toast('Paper changed, so the boxes were laid out again automatically.'); }
   S.pageCount = 0; layout();
 }
 $('paperSel').onchange = setPaper;
 $('orientBtn').onclick = () => { $('orientBtn').dataset.land = $('orientBtn').dataset.land === '1' ? '0' : '1'; setPaper(); };
 try { const v = (localStorage.getItem('wsPaper') || '').split('|'); if (PAPERS[v[0]]) $('paperSel').value = v[0]; if (v[1] === 'L') $('orientBtn').dataset.land = '1'; } catch (e) {}
-$('layoutSel').onchange = layout; $('nameChk').onchange = layout; $('titleIn').oninput = layout;
+$('layoutSel').onchange = () => { if (S.hand && $('layoutSel').value !== 'hand') { unfreeze(); toast('Back to automatic layout.'); } layout(); }; $('nameChk').onchange = layout; $('titleIn').oninput = layout;
 
 /* ---------------- size button ---------------- */
 function showScale(){
